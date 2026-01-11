@@ -1,352 +1,475 @@
 
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Section } from "@/components/section";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Terminal, CornerDownLeft } from "lucide-react";
-import { motion } from "framer-motion";
-import Link from "next/link";
+import { Terminal as TerminalIcon, Maximize2, Minimize2, X, Sun, Moon, Monitor } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { formatDistanceToNow } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format } from 'date-fns';
 
-interface OutputLine {
-  id: number;
-  type: 'input' | 'output' | 'error' | 'link';
-  text: string;
-  href?: string;
-  isHtml?: boolean; // To allow rendering HTML for specific cases like game options
+// --- Types ---
+
+type FileType = 'file' | 'directory' | 'link';
+
+interface FileSystemNode {
+  name: string;
+  type: FileType;
+  content?: string; // For files
+  children?: Record<string, FileSystemNode>; // For directories
+  target?: string; // For links or specific actions (e.g., 'goto:projects')
 }
 
-interface GameState {
-  active: boolean;
-  question: string;
-  options: Record<string, string>;
-  answer: string;
-  step: 'asking' | 'answered';
+interface CommandHistory {
+  id: string;
+  type: 'input' | 'output' | 'error' | 'system';
+  content: React.ReactNode;
 }
 
-const GITHUB_USERNAME = "noam"; // Replace if needed
+// --- File System Structure ---
 
-export function TerminalSection() {
-  const [inputValue, setInputValue] = useState('');
-  const [outputLines, setOutputLines] = useState<OutputLine[]>([
-    { id: Date.now(), type: 'output', text: 'Welcome to Noam Interactive Terminal!' },
-    { id: Date.now() + 1, type: 'output', text: "Type 'help' to see available commands." },
-  ]);
-  const [commandHistory, setCommandHistory] = useState<string[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  const [isHackerMode, setIsHackerMode] = useState(false);
-  const [gameState, setGameState] = useState<GameState | null>(null);
-
-  const terminalScrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const scrollToBottom = useCallback(() => {
-    const container = terminalScrollRef.current;
-    if (!container) return;
-    container.scrollTop = container.scrollHeight;
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [outputLines, scrollToBottom]);
-
-  // Removed useEffect that focused inputRef on mount to prevent scroll on load.
-  // useEffect(() => {
-  //   inputRef.current?.focus();
-  // }, []);
-
-  const playClearSound = () => {
-    if (typeof window !== 'undefined' && window.AudioContext) {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-      if (audioContext) {
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
-        oscillator.type = 'square';
-        oscillator.frequency.setValueAtTime(660, audioContext.currentTime); // E5 note
-        gainNode.gain.setValueAtTime(0.05, audioContext.currentTime); // Quiet volume
-        oscillator.start();
-        oscillator.stop(audioContext.currentTime + 0.05); // Play for 50ms
+const fileSystem: Record<string, FileSystemNode> = {
+  '~': {
+    name: '~',
+    type: 'directory',
+    children: {
+      'about.txt': { name: 'about.txt', type: 'file', content: "Ingénieur IA passionné par la Data, le Cloud et l'Innovation. \nActuellement chez Thales (GenAI) et étudiant à l'ECE Paris." },
+      'projects': {
+        name: 'projects',
+        type: 'directory',
+        children: {
+          'traveloo.md': { name: 'traveloo.md', type: 'file', content: "Traveloo: AI Trip Planner\nStack: React, Python, API\nStatus: Production" },
+          'crm.md': { name: 'crm.md', type: 'file', content: "Prospection CRM\nStack: React, TS, Tailwind\nStatus: Completed" },
+          'readme.txt': { name: 'readme.txt', type: 'file', content: "Use 'open [project_name]' to view details in the GUI." },
+        }
+      },
+      'contact.md': { name: 'contact.md', type: 'file', content: "Email: ljnoam@gmail.com\nLinkedIn: /in/noam-leclapart-jublot\nGitHub: @ljnoam" },
+      'cv.pdf': { name: 'cv.pdf', type: 'link', target: '/cv.pdf' },
+      'skills': {
+         name: 'skills',
+         type: 'directory', 
+         children: {
+             'languages.txt': { name: 'languages.txt', type: 'file', content: "Python, TypeScript, C++, Java, SQL"},
+             'frameworks.txt': { name: 'frameworks.txt', type: 'file', content: "React, Next.js, TensorFlow, FastAPI"},
+             'cloud.txt': { name: 'cloud.txt', type: 'file', content: "AWS (Certified), Docker, Git"}
+         }
+      },
+      '.config': {
+          name: '.config',
+          type: 'directory',
+          children: {
+              'theme.conf': { name: 'theme.conf', type: 'file', content: "current_theme=hacker_green" }
+          }
       }
     }
-  };
+  }
+};
 
-  const processCommand = async (command: string) => {
-    const newLinesBase: OutputLine[] = [...outputLines, { id: Date.now(), type: 'input', text: `> ${command}` }];
-    setOutputLines(newLinesBase); // Show input immediately
-    
-    let response: OutputLine[] = [];
-    const commandLower = command.toLowerCase().trim();
+// --- Utils ---
 
-    switch (commandLower) {
-      case 'help':
-        response = [
-          { id: Date.now() + 1, type: 'output', text: 'Available commands:' },
-          { id: Date.now() + 2, type: 'output', text: '  help          - Show this help message' },
-          { id: Date.now() + 3, type: 'output', text: '  about         - Navigate to About section' },
-          { id: Date.now() + 4, type: 'output', text: '  projects      - Navigate to Projects section' },
-          { id: Date.now() + 5, type: 'output', text: '  contact       - Navigate to Contact section' },
-          { id: Date.now() + 6, type: 'output', text: '  stack         - Show my tech stack' },
-          { id: Date.now() + 7, type: 'output', text: '  cv            - Get a link to my CV' },
-          { id: Date.now() + 8, type: 'output', text: '  blog          - Info about my blog' },
-          { id: Date.now() + 9, type: 'output', text: '  social        - My social media links' },
-          { id: Date.now() + 10, type: 'output', text: '  github        - My latest GitHub repositories' },
-          { id: Date.now() + 11, type: 'output', text: '  hacker        - Activate hacker mode' },
-          { id: Date.now() + 12, type: 'output', text: '  reset         - Reset terminal appearance' },
-          { id: Date.now() + 13, type: 'output', text: '  game          - Play a mini quiz game' },
-          { id: Date.now() + 14, type: 'output', text: '  clear         - Clear the terminal' },
-          { id: Date.now() + 15, type: 'output', text: '  whoami        - Display user info' },
-          { id: Date.now() + 16, type: 'output', text: '  date          - Display current date' },
-          { id: Date.now() + 17, type: 'output', text: '  sudo          - ???' },
-          { id: Date.now() + 18, type: 'output', text: '  rm -rf /      - ???' },
-          { id: Date.now() + 19, type: 'output', text: '  npx           - ???' },
-        ];
-        break;
-      case 'about':
-        response = [{ id: Date.now() + 1, type: 'link', text: 'Navigating to About section...', href: '#about' }];
-        break;
-      case 'projects':
-        response = [{ id: Date.now() + 1, type: 'link', text: 'Navigating to Projects section...', href: '#projects' }];
-        break;
-      case 'contact':
-        response = [{ id: Date.now() + 1, type: 'link', text: 'Navigating to Contact section...', href: '#contact' }];
-        break;
-      case 'clear':
-        playClearSound();
-        setOutputLines([]); // Clears history and current input line
-        return; // Return early as we've modified state directly
-      case 'whoami':
-        response = [{ id: Date.now() + 1, type: 'output', text: 'user: noam\nhost: devcard.portfolio\nstatus: Awesome Developer Student' }];
-        break;
-      case 'date':
-        response = [{ id: Date.now() + 1, type: 'output', text: new Date().toLocaleString() }];
-        break;
-      case 'stack':
-        response = [
-            { id: Date.now() + 1, type: 'output', text: 'My Tech Stack:' },
-            { id: Date.now() + 2, type: 'output', text: '  🟦 TypeScript' },
-            { id: Date.now() + 3, type: 'output', text: '  ⚛️  React & React Native' },
-            { id: Date.now() + 4, type: 'output', text: '  🧠 Next.js' },
-            { id: Date.now() + 5, type: 'output', text: '  💨 Tailwind CSS' },
-            { id: Date.now() + 6, type: 'output', text: '  📦 Node.js & Express' },
-            { id: Date.now() + 7, type: 'output', text: '  🔥 Firebase' },
-            { id: Date.now() + 8, type: 'output', text: '  🐍 Python' },
-        ];
-        break;
-      case 'cv':
-        response = [
-            { id: Date.now() + 1, type: 'output', text: 'Téléchargez mon CV ici :' },
-            { id: Date.now() + 2, type: 'link', text: '  CV-Noam.pdf', href: '/CV-Noam.pdf' } 
-        ];
-        break;
-      case 'blog':
-        response = [
-            { id: Date.now() + 1, type: 'output', text: 'La section blog arrive bientôt !' },
-        ];
-        break;
-      case 'social':
-        response = [
-            { id: Date.now() + 1, type: 'output', text: 'Retrouvez-moi sur :' },
-            { id: Date.now() + 2, type: 'link', text: `  GitHub: https://github.com/${GITHUB_USERNAME}`, href: `https://github.com/${GITHUB_USERNAME}` },
-            { id: Date.now() + 3, type: 'link', text: '  LinkedIn: https://linkedin.com/in/noam-etsion', href: 'https://linkedin.com/in/noam-etsion' },
-        ];
-        break;
-      case 'sudo':
-        response = [{ id: Date.now() + 1, type: 'error', text: 'sudo: permission denied. You are not root here.' }];
-        break;
-      case 'rm -rf /':
-        response = [{ id: Date.now() + 1, type: 'output', text: '💣 BOOM. Just kidding. Nothing got deleted... I hope.' }];
-        break;
-      case 'npx':
-        response = [{ id: Date.now() + 1, type: 'output', text: 'Running npx... wait... what are you doing? This is a portfolio, not a real terminal!' }];
-        break;
-      case 'github':
-        setOutputLines(prev => [...prev, {id: Date.now(), type: 'output', text: 'Fetching GitHub repositories...'}]);
-        try {
-            const res = await fetch(`https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=pushed&direction=desc&per_page=3`);
-            if (!res.ok) throw new Error(`GitHub API error: ${res.status}`);
-            const repos = await res.json();
-            response.push({id: Date.now() +1, type: 'output', text: `Latest repositories for ${GITHUB_USERNAME}:`});
-            repos.forEach((repo: any, index: number) => {
-                const updatedAgo = formatDistanceToNow(new Date(repo.pushed_at), { addSuffix: true, locale: fr });
-                response.push({ id: Date.now() + 2 + index, type: 'output', text: `  ${repo.name} – mis à jour ${updatedAgo}` });
-            });
-        } catch (error: any) {
-            response.push({ id: Date.now() + 1, type: 'error', text: `Failed to fetch repositories: ${error.message}` });
-        }
-        break;
-      case 'hacker':
-        setIsHackerMode(true);
-        response = [{ id: Date.now() + 1, type: 'output', text: 'Hacker mode activated. Welcome, agent.' }];
-        break;
-      case 'reset':
-        setIsHackerMode(false);
-        response = [{ id: Date.now() + 1, type: 'output', text: 'Terminal appearance reset to normal.' }];
-        break;
-      case 'game':
-        setGameState({
-            active: true,
-            question: 'What does "use strict" do in JavaScript?',
-            options: { a: "Enables strict parsing and error handling for 'bad syntax'", b: "Disables asynchronous code execution", c: "Makes JavaScript a statically typed language" },
-            answer: 'a',
-            step: 'asking',
-        });
-        response = [
-            { id: Date.now() + 1, type: 'output', text: 'Quiz Time!' },
-            { id: Date.now() + 2, type: 'output', text: 'What does "use strict" do in JavaScript?' },
-            { id: Date.now() + 3, type: 'output', text: "  a) Enables strict parsing and error handling for 'bad syntax'" },
-            { id: Date.now() + 4, type: 'output', text: '  b) Disables asynchronous code execution' },
-            { id: Date.now() + 5, type: 'output', text: '  c) Makes JavaScript a statically typed language' },
-            { id: Date.now() + 6, type: 'output', text: 'Your answer (a, b, or c):' },
-        ];
-        break;
-      default:
-        response = [{ id: Date.now() + 1, type: 'error', text: `Command not found: ${command}. Type 'help'.` }];
-    }
-    setOutputLines(prev => [...prev, ...response]);
-  };
-
-  const handleGameInput = (input: string) => {
-    if (!gameState || !gameState.active) return;
-
-    const answer = input.toLowerCase().trim();
-    let gameResponse: OutputLine[] = [];
-
-    if (gameState.options[answer]) {
-        if (answer === gameState.answer) {
-            gameResponse.push({ id: Date.now() + 1, type: 'output', text: '✅ Correct! Well done.' });
-        } else {
-            gameResponse.push({ id: Date.now() + 1, type: 'error', text: '❌ Wrong answer. The correct answer was (a).' });
-        }
-    } else {
-        gameResponse.push({ id: Date.now() + 1, type: 'error', text: "Invalid option. Please type 'a', 'b', or 'c'." });
-    }
-    
-    setOutputLines(prev => [...prev, { id: Date.now(), type: 'input', text: `> ${input}` }, ...gameResponse]);
-    setGameState(null); 
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (inputValue.trim() === '') return;
-
-    if (gameState && gameState.active && gameState.step === 'asking') {
-        handleGameInput(inputValue);
-    } else {
-        processCommand(inputValue);
-    }
-
-    if (inputValue.trim() !== commandHistory[commandHistory.length - 1]) {
-      setCommandHistory(prev => [...prev, inputValue.trim()]);
-    }
-    setHistoryIndex(-1); 
-    setInputValue('');
-    setTimeout(() => inputRef.current?.focus(), 0); 
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (commandHistory.length === 0 && !(e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
-
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      const newIndex = Math.min(historyIndex + 1, commandHistory.length - 1);
-      setHistoryIndex(newIndex);
-      setInputValue(commandHistory[commandHistory.length - 1 - newIndex] || '');
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      const newIndex = Math.max(historyIndex - 1, -1);
-      setHistoryIndex(newIndex);
-      setInputValue(newIndex === -1 ? '' : commandHistory[commandHistory.length - 1 - newIndex] || '');
-    }
-  };
+const resolvePath = (currentPath: string[], pathStr: string): string[] => {
+  if (pathStr === '/') return [];
+  if (pathStr === '~') return [];
   
-  const terminalClasses = cn(
-    "bg-card p-4 md:p-6 rounded-lg shadow-xl border border-border max-h-[60vh] flex flex-col",
-    isHackerMode && "hacker-mode bg-black text-[#00FF00] font-mono border-[#00FF00]"
+  const parts = pathStr.split('/');
+  const newPath = pathStr.startsWith('/') ? [] : [...currentPath];
+
+  for (const part of parts) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (newPath.length > 0) newPath.pop();
+    } else {
+      newPath.push(part);
+    }
+  }
+  return newPath;
+};
+
+const getNode = (path: string[]): FileSystemNode | null => {
+  let current: FileSystemNode = fileSystem['~'];
+  for (const part of path) {
+    if (current.type !== 'directory' || !current.children || !current.children[part]) {
+      return null;
+    }
+    current = current.children[part];
+  }
+  return current;
+};
+
+// --- Matrix Effect Component ---
+
+const MatrixEffect = () => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789@#$%^&*()*&^%';
+    const fontSize = 14;
+    const columns = canvas.width / fontSize;
+    const drops: number[] = [];
+
+    for (let x = 0; x < columns; x++) drops[x] = 1;
+
+    const draw = () => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0F0';
+      ctx.font = fontSize + 'px monospace';
+
+      for (let i = 0; i < drops.length; i++) {
+        const text = letters.charAt(Math.floor(Math.random() * letters.length));
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    };
+
+    const interval = setInterval(draw, 33);
+    const handleResize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+        clearInterval(interval);
+        window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="absolute inset-0 z-0 pointer-events-none opacity-20" />;
+};
+
+
+export function TerminalSection() {
+  const [history, setHistory] = useState<CommandHistory[]>([]);
+  const [input, setInput] = useState('');
+  const [currentPath, setCurrentPath] = useState<string[]>([]);
+  const [theme, setTheme] = useState<'default' | 'matrix' | 'dracula' | 'ubuntu'>('default');
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+  
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize welcome message
+  useEffect(() => {
+    if (history.length === 0) {
+      setHistory([
+        { id: 'init-1', type: 'system', content: `Last login: ${format(new Date(), "EEE MMM dd HH:mm:ss")} on ttys000` },
+        { id: 'init-2', type: 'system', content: 'Welcome to NoamOS v1.0.0' },
+        { id: 'init-3', type: 'system', content: "Type 'help' for a list of available commands." },
+      ]);
+    }
+  }, [history.length]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [history]);
+
+  const handleCommand = async (cmdString: string) => {
+    const trimmed = cmdString.trim();
+    if (!trimmed) {
+      setHistory(prev => [...prev, { id: Date.now().toString(), type: 'input', content: `ERROR: Empty command` }]); // Should recreate input line rather than error? 
+      // Actually standard terminal just shows a new prompt. simulating simple input echo for structure.
+      setHistory(prev => [...prev, { id: Date.now().toString(), type: 'input', content: generatePrompt() }]); 
+      return;
+    }
+
+    // Add Input to history
+    setHistory(prev => [...prev, { id: Date.now().toString(), type: 'input', content: <>{generatePrompt()} {trimmed}</> }]);
+
+    const [cmd, ...args] = trimmed.split(' ');
+
+    let output: React.ReactNode = null;
+    let type: 'output' | 'error' | 'system' = 'output';
+
+    switch (cmd.toLowerCase()) {
+      case 'help':
+        output = (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+            <div><span className="text-yellow-400">ls</span> - List directory contents</div>
+            <div><span className="text-yellow-400">cd [dir]</span> - Change directory</div>
+            <div><span className="text-yellow-400">cat [file]</span> - Print file content</div>
+            <div><span className="text-yellow-400">open [section]</span> - Scroll to website section</div>
+            <div><span className="text-yellow-400">clear</span> - Clear output</div>
+            <div><span className="text-yellow-400">whoami</span> - Display user info</div>
+             <div><span className="text-yellow-400">fetch</span> - System information</div>
+            <div><span className="text-yellow-400">theme [name]</span> - Switch theme (matrix, dracula, ubuntu)</div>
+            <div><span className="text-yellow-400">matrix</span> - Toggle Matrix mode</div>
+          </div>
+        );
+        break;
+
+      case 'clear':
+        setHistory([]);
+        return;
+
+      case 'ls':
+        const node = getNode(currentPath);
+        if (node && node.type === 'directory' && node.children) {
+          output = (
+            <div className="flex flex-wrap gap-4">
+              {Object.entries(node.children).map(([key, child]) => (
+                <span key={key} className={cn(child.type === 'directory' ? "text-blue-400 font-bold" : "text-green-400")}>
+                  {key}{child.type === 'directory' ? '/' : ''}
+                </span>
+              ))}
+            </div>
+          );
+        } else {
+            output = "Error: Cannot list contents.";
+            type = 'error';
+        }
+        break;
+
+      case 'cd':
+        const target = args[0];
+        if (!target || target === '~') {
+          setCurrentPath([]);
+        } else {
+          const newPath = resolvePath(currentPath, target);
+          const verifyNode = getNode(newPath);
+          if (verifyNode && verifyNode.type === 'directory') {
+            setCurrentPath(newPath);
+          } else {
+            output = `cd: no such file or directory: ${target}`;
+            type = 'error';
+          }
+        }
+        break;
+
+      case 'cat':
+        const fileTarget = args[0];
+        if (!fileTarget) {
+            output = "usage: cat [file]";
+            type = 'error';
+        } else {
+            const filePath = resolvePath(currentPath, fileTarget);
+            const fileNode = getNode(filePath);
+            if (fileNode && fileNode.type === 'file' && fileNode.content) {
+                output = <div className="whitespace-pre-wrap">{fileNode.content}</div>;
+            } else if (fileNode && fileNode.type === 'directory') {
+                output = `cat: ${fileTarget}: Is a directory`;
+                type = 'error';
+            } else {
+                output = `cat: ${fileTarget}: No such file or directory`;
+                type = 'error';
+            }
+        }
+        break;
+
+      case 'whoami':
+          output = "root user (Noam Leclapart-Jublot)";
+          break;
+      
+      case 'open':
+          const section = args[0];
+          const validSections = ['about', 'projects', 'timeline', 'tools', 'contact'];
+          if (validSections.includes(section)) {
+              output = `Opening ${section} section...`;
+              const el = document.getElementById(section);
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+          } else {
+              output = `Section not found. Try: ${validSections.join(', ')}`;
+              type = 'error';
+          }
+          break;
+
+      case 'theme':
+          const newTheme = args[0] as any;
+          if (['default', 'matrix', 'dracula', 'ubuntu'].includes(newTheme)) {
+              setTheme(newTheme);
+              output = `Theme switched to ${newTheme}`;
+          } else {
+              output = `Available themes: default, matrix, dracula, ubuntu`;
+              type = 'error';
+          }
+          break;
+      
+      case 'matrix':
+          setTheme(theme === 'matrix' ? 'default' : 'matrix');
+          output = "Knock, knock, Neo.";
+          break;
+      
+      case 'fetch':
+          output = (
+            <div className="flex gap-4 font-mono text-sm">
+                <div className="hidden sm:block text-blue-500 font-bold select-none">
+                    {`
+       /\\
+      /  \\
+     / /\\ \\
+    / /  \\ \\
+   / /    \\ \\
+  / /      \\ \\
+ / /        \\ \\
+/ /          \\ \\
+\\/            \\/
+                    `}
+                </div>
+                <div className="flex flex-col justify-center">
+                    <div><span className="text-blue-400 font-bold">noam</span>@<span className="text-blue-400 font-bold">portfolio</span></div>
+                    <div>-------------------</div>
+                    <div><span className="text-yellow-400 font-bold">OS</span>: NoamOS v1.0 (Web)</div>
+                    <div><span className="text-yellow-400 font-bold">Host</span>: Vercel / Next.js</div>
+                    <div><span className="text-yellow-400 font-bold">Kernel</span>: React 19.0</div>
+                    <div><span className="text-yellow-400 font-bold">Uptime</span>: Forever</div>
+                    <div><span className="text-yellow-400 font-bold">Shell</span>: Zsh (Simulated)</div>
+                    <div><span className="text-yellow-400 font-bold">Resolution</span>: {window.innerWidth}x{window.innerHeight}</div>
+                    <div><span className="text-yellow-400 font-bold">Theme</span>: {theme}</div>
+                    <div className="flex gap-1 mt-2">
+                        <span className="w-4 h-4 bg-black"></span>
+                        <span className="w-4 h-4 bg-red-500"></span>
+                        <span className="w-4 h-4 bg-green-500"></span>
+                        <span className="w-4 h-4 bg-yellow-500"></span>
+                        <span className="w-4 h-4 bg-blue-500"></span>
+                        <span className="w-4 h-4 bg-magenta-500"></span>
+                        <span className="w-4 h-4 bg-cyan-500"></span>
+                        <span className="w-4 h-4 bg-white"></span>
+                    </div>
+                </div>
+            </div>
+          );
+          break;
+
+      default:
+        output = `command not found: ${cmd}`;
+        type = 'error';
+    }
+
+    if (output) {
+      setHistory(prev => [...prev, { id: Date.now().toString() + '-out', type, content: output }]);
+    }
+  };
+
+  const generatePrompt = () => (
+    <span className="mr-2">
+      <span className="text-green-500 font-bold">noam@dev</span>
+      <span className="text-foreground">:</span>
+      <span className="text-blue-500 font-bold">
+        {currentPath.length === 0 ? '~' : '~/' + currentPath.join('/')}
+      </span>
+      <span className="text-foreground">$</span>
+    </span>
   );
 
-  const inputPromptColor = isHackerMode ? "text-[#00FF00]" : "text-primary";
-  const inputClasses = cn(
-    "flex-grow bg-transparent focus:ring-0 border-0 focus:outline-none text-base", // Removed ring and border for cleaner look
-    isHackerMode && "bg-black text-[#00FF00] placeholder:text-green-700 focus:ring-0 border-0"
-  );
-
+  const getThemeClasses = () => {
+      switch (theme) {
+          case 'matrix':
+              return 'bg-black text-[#00FF41] font-mono border-[#003B00] shadow-[0_0_20px_rgba(0,255,65,0.2)]';
+          case 'dracula':
+              return 'bg-[#282a36] text-[#f8f8f2] font-mono border-[#6272a4]';
+          case 'ubuntu':
+              return 'bg-[#300a24] text-white font-mono border-[#dd4814]';
+          default:
+              return 'bg-[#1e1e1e]/95 backdrop-blur-md text-gray-200 font-mono border-gray-800 shadow-2xl';
+      }
+  };
 
   return (
-    <Section id="terminal" className="max-w-4xl mx-auto">
-      <h2 className={cn("text-4xl font-bold mb-8 text-center text-primary flex items-center justify-center gap-3", isHackerMode && "text-[#00FF00]")}>
-        <Terminal size={36} /> Terminal Interactif
-      </h2>
+    <Section id="terminal" className="flex items-center justify-center min-h-[600px] overflow-hidden relative">
+      <div className="absolute inset-0 z-0">
+         {/* Background decoration if needed, but let's keep it focused */}
+         {theme === 'matrix' && <MatrixEffect />}
+      </div>
+
       <motion.div
-        className={terminalClasses}
-        onClick={() => inputRef.current?.focus()} // Focus on click anywhere in terminal
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5 }}
+         animate={{ 
+             width: isMaximized ? '100%' : '100%',
+             height: isMinimized ? '40px' : (isMaximized ? '90vh' : '600px'),
+             maxWidth: isMaximized ? '100%' : '900px'
+         }}
+         transition={{ type: "spring", stiffness: 200, damping: 20 }}
+         className={cn(
+             "relative z-10 rounded-lg overflow-hidden flex flex-col transition-colors duration-500 border",
+             getThemeClasses(),
+             isMaximized ? "fixed inset-4 z-50 w-auto h-auto m-0" : ""
+         )}
       >
-        <div
-          ref={terminalScrollRef}
-          className={cn("terminal-output flex-grow overflow-y-auto pr-2 space-y-1 text-sm md:text-base mb-4 h-96", isHackerMode && "scrollbar-thumb-green")}
-        >
-          {outputLines.map(line => (
-            <div key={line.id} className="whitespace-pre-wrap break-words">
-              {line.type === 'link' && line.href ? (
-                <Link 
-                  href={line.href} 
-                  className={cn("hover:underline cursor-pointer", isHackerMode ? "text-cyan-400" : "text-primary")}
-                  onClick={(e) => {
-                    if (!line.href?.startsWith("#")) e.stopPropagation(); // Prevent terminal focus if it's an external link
-                    setTimeout(() => inputRef.current?.focus(), 0);
-                  }}
-                  target={line.href.startsWith('http') || line.href.endsWith('.pdf') ? "_blank" : "_self"}
-                  rel={line.href.startsWith('http') ? "noopener noreferrer" : ""}
-                >
-                  {line.text}
-                </Link>
-              ) : (
-                <span
-                  className={
-                    line.type === 'input'
-                      ? (isHackerMode ? 'text-[#00FF00]' : 'text-accent')
-                      : line.type === 'error'
-                      ? (isHackerMode ? 'text-red-400' : 'text-destructive')
-                      : (isHackerMode ? 'text-[#00FF00]' : 'text-foreground/90')
-                  }
-                  dangerouslySetInnerHTML={line.isHtml ? { __html: line.text } : undefined}
-                >
-                  {!line.isHtml ? line.text : null}
-                </span>
-              )}
-            </div>
-          ))}
-           {gameState && gameState.active && gameState.step === 'asking' && (
-             <div className={cn("whitespace-pre-wrap break-words", isHackerMode ? "text-[#00FF00]" : "text-foreground/90")}>
-                {/* Question and options are now part of outputLines, so this block might be redundant if handled by processCommand */}
-             </div>
-           )}
+        {/* Title Bar */}
+        <div className={cn("flex items-center px-4 py-2 bg-white/5 border-b border-white/10 select-none", theme === 'ubuntu' ? 'justify-between flex-row-reverse' : 'justify-between')}>
+           <div className="flex gap-2">
+               <button onClick={() => setIsMinimized(true)} className="w-3 h-3 rounded-full bg-red-500 hover:bg-red-600 transition-colors" />
+               <button onClick={() => setIsMinimized(false)} className="w-3 h-3 rounded-full bg-yellow-500 hover:bg-yellow-600 transition-colors" />
+               <button onClick={() => setIsMaximized(!isMaximized)} className="w-3 h-3 rounded-full bg-green-500 hover:bg-green-600 transition-colors" />
+           </div>
+           <div className="text-xs font-semibold opacity-70 flex items-center gap-2">
+               <TerminalIcon size={12} />
+               <span>noam@portfolio:~/{currentPath.join('/')}</span>
+               {theme === 'matrix' && <span className="text-[10px] uppercase ml-2 text-green-500 animate-pulse">[SECURE CONNECTION]</span>}
+           </div>
+           <div className="w-14" /> {/* Spacer for balance */}
         </div>
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 pt-2 border-t border-border">
-          <span className={cn("font-semibold hidden sm:inline", inputPromptColor)}>&gt;</span>
-          <Input
-            ref={inputRef}
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={gameState && gameState.active && gameState.step === 'asking' ? "Your answer (a,b,c)..." : "Tapez une commande..."}
-            className={inputClasses}
-            autoComplete="off"
-            spellCheck="false"
-          />
-          <Button type="submit" variant="ghost" size="icon" aria-label="Submit command" className={cn("hover:bg-accent/20", isHackerMode && "border-transparent text-[#00FF00] hover:bg-green-900/50")}>
-            <CornerDownLeft size={18} />
-          </Button>
-        </form>
+
+        {/* Terminal Content */}
+        {!isMinimized && (
+           <div 
+             className="flex-1 p-4 overflow-y-auto font-mono text-sm md:text-base leading-relaxed scrollbar-thin scrollbar-thumb-white/20 hover:scrollbar-thumb-white/30" 
+             ref={scrollRef}
+             onClick={() => inputRef.current?.focus()}
+            >
+             <AnimatePresence initial={false}>
+               {history.map((line) => (
+                 <motion.div
+                   key={line.id}
+                   initial={{ opacity: 0, x: -10 }}
+                   animate={{ opacity: 1, x: 0 }}
+                   className={cn(
+                       "mb-1 break-words",
+                       line.type === 'error' ? "text-red-400" : "",
+                       line.type === 'system' ? "text-blue-400 opacity-80 mb-2" : ""
+                   )}
+                 >
+                   {line.content}
+                 </motion.div>
+               ))}
+             </AnimatePresence>
+             
+             {/* Input Line */}
+             <div className="flex items-center mt-2 group">
+               <div className="mr-2 whitespace-nowrap">{generatePrompt()}</div>
+               <input
+                 ref={inputRef}
+                 type="text"
+                 value={input}
+                 onChange={(e) => setInput(e.target.value)}
+                 onKeyDown={(e) => {
+                   if (e.key === 'Enter') {
+                     handleCommand(input);
+                     setInput('');
+                   }
+                   if (e.key === 'Tab') {
+                     e.preventDefault();
+                     // Basic autocomplete mock
+                     if (input.startsWith('cd ') || input.startsWith('cat ') || input.startsWith('open ')) {
+                         // Implement if needed, for now just simple focus
+                     }
+                   }
+                 }}
+                 className="bg-transparent border-none outline-none flex-1 font-inherit text-inherit caret-current p-0 m-0"
+                 autoFocus
+                 autoComplete="off"
+                 spellCheck="false"
+               />
+               <span className="animate-pulse bg-current w-2 h-4 ml-1 inline-block opacity-70" />
+             </div>
+           </div>
+        )}
+        
+        {/* CRT Scanline Overlay */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] pointer-events-none z-20 opacity-20" />
       </motion.div>
     </Section>
   );

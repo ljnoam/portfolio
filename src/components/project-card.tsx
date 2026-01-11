@@ -7,7 +7,8 @@ import { motion } from "framer-motion";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Github, ExternalLink } from "lucide-react";
+import { Github, ExternalLink, ArrowUpRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface Project {
   title: string;
@@ -26,41 +27,58 @@ interface ProjectCardProps {
 export function ProjectCard({ project }: ProjectCardProps) {
   return (
     <motion.div
-      whileHover={{ y: -5, scale: 1.03 }}
-      transition={{ type: "spring", stiffness: 260, damping: 18 }}
-      className="h-full group"
+      whileHover={{ y: -8 }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+      className="group h-full"
     >
-      <Card className="h-full flex flex-col bg-card hover:border-primary/60 transition-all duration-300 ease-out shadow-lg hover:shadow-primary/15 overflow-hidden">
-        <div className="relative w-full h-48 sm:h-52 overflow-hidden border-b border-border">
+      <Card className="h-full flex flex-col bg-card/50 backdrop-blur-sm border-border/50 hover:border-primary/50 transition-all duration-500 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-primary/5 rounded-xl">
+        {/* Image Container */}
+        <div className="relative w-full aspect-video overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent z-10 opacity-60 group-hover:opacity-40 transition-opacity duration-500" />
           <Image
             src={project.imageUrl}
             alt={project.title}
-            layout="fill"
-            objectFit="cover"
-            data-ai-hint={project.imageHint}
-            className="transition-transform duration-350 ease-in-out group-hover:scale-105"
+            fill
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           />
+          {/* Floating Action Buttons on Image */}
+          <div className="absolute bottom-3 right-3 z-20 flex gap-2 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+             {project.githubLink && (
+              <Button asChild size="icon" variant="secondary" className="h-8 w-8 rounded-full bg-background/80 hover:bg-background backdrop-blur-md shadow-sm">
+                <Link href={project.githubLink} target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+                  <Github className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+            {project.demoLink && (
+              <Button asChild size="icon" variant="default" className="h-8 w-8 rounded-full shadow-sm">
+                <Link href={project.demoLink} target="_blank" rel="noopener noreferrer" aria-label="Demo">
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
+          </div>
         </div>
         
-        <CardHeader className="p-4 pb-2">
-          <CardTitle className="text-lg font-semibold text-primary group-hover:text-primary/90 transition-colors line-clamp-2">
-            {project.title}
+        <CardHeader className="p-5 pb-2">
+          <CardTitle className="text-xl font-bold tracking-tight text-foreground group-hover:text-primary transition-colors duration-300 flex items-center justify-between gap-2">
+            <span className="truncate">{project.title}</span>
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="p-4 pt-2 flex-grow flex flex-col">
-          <CardDescription className="text-sm text-foreground/70 mb-4 leading-relaxed line-clamp-3">
+        <CardContent className="p-5 pt-2 flex-grow flex flex-col gap-4">
+          <CardDescription className="text-sm text-muted-foreground/80 leading-relaxed line-clamp-3">
             {project.description}
           </CardDescription>
           
           <div className="mt-auto">
-            <h4 className="text-xs font-medium text-muted-foreground mb-2">Technologies:</h4>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {project.stack.map((tech) => (
                 <Badge
                   key={tech}
-                  variant="outline"
-                  className="text-xs border-accent/40 text-accent/90 bg-accent/10 hover:bg-accent/20 px-2 py-0.5"
+                  variant="secondary"
+                  className="text-[10px] font-medium px-2 py-0.5 bg-secondary/50 hover:bg-secondary text-secondary-foreground/80 transition-colors border border-transparent hover:border-border"
                 >
                   {tech}
                 </Badge>
@@ -68,25 +86,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
             </div>
           </div>
         </CardContent>
-
-        <CardFooter className="p-4 pt-3 flex justify-start gap-2 border-t border-border/70">
-          {project.githubLink && (
-            <Button asChild variant="ghost" size="sm" className="text-foreground/80 hover:text-primary hover:bg-primary/10">
-              <Link href={project.githubLink} target="_blank" rel="noopener noreferrer">
-                <Github className="mr-1.5 h-3.5 w-3.5" /> GitHub
-              </Link>
-            </Button>
-          )}
-          {project.demoLink && (
-            <Button asChild variant="outline" size="sm" className="hover:border-primary/70 hover:text-primary">
-              <Link href={project.demoLink} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Démo
-              </Link>
-            </Button>
-          )}
-        </CardFooter>
       </Card>
     </motion.div>
   );
 }
-

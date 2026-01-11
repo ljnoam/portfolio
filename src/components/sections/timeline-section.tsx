@@ -17,25 +17,32 @@ interface TimelineEvent {
 
 const timelineEvents: TimelineEvent[] = [
   {
-    year: "2023 - Présent",
-    title: "Bachelor en informatique",
-    description: "Formation en alternance à l'ECE Paris, spécialisée en Data Science et IA.",
+    year: "2025 - Présent",
+    title: "Ingénieur IA générative (Alternance)",
+    description: "Alternance chez Thales. Sujet : IA Générative et innovation.",
+    icon: Briefcase,
+    category: "work",
+  },
+  {
+    year: "2024",
+    title: "Stagiaire Infrastructure Cloud",
+    description: "Stage chez Sowarp. Sujet : Architecture NAS, Cloud Computing, Sécurité.",
+    icon: Briefcase,
+    category: "work",
+  },
+  {
+    year: "2023 - 2026",
+    title: "Bachelor Informatique, Spécialisation Data & IA",
+    description: "Étudiant à ECE Paris.",
     icon: GraduationCap,
     category: "education",
   },
   {
-    year: "2023",
-    title: "Auto-formation Next.js & TypeScript",
-    description: "Développement de projets personnels pour maîtriser Next.js, TypeScript et Tailwind CSS.",
-    icon: Lightbulb,
-    category: "learning",
-  },
-  {
-    year: "2020",
-    title: "Découverte de Python et Data Science",
-    description: "Premiers pas en programmation avec Python, exploration de Pandas et Matplotlib pour l'analyse de données.",
-    icon: CodeXml,
-    category: "learning",
+    year: "2019 - 2023",
+    title: "High School Diploma & Baccalauréat",
+    description: "University of Miami (Dual Diploma) & Baccalauréat Mention AB.",
+    icon: GraduationCap,
+    category: "education",
   },
 ];
 

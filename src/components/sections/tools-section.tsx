@@ -3,7 +3,7 @@
 import { Section } from "@/components/section";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CodeXml, TerminalSquare, GitFork, StickyNote, LayoutGrid, Database } from "lucide-react"; // Using CodeXml for VS Code, GitFork for Git
+import { CodeXml, TerminalSquare, GitFork, StickyNote, LayoutGrid, Database, Award } from "lucide-react"; // Using CodeXml for VS Code, GitFork for Git
 import type { LucideIcon } from "lucide-react";
 
 interface Tool {
@@ -16,10 +16,10 @@ interface Tool {
 const favoriteTools: Tool[] = [
   { name: "VS Code", category: "Éditeur de code", icon: CodeXml, keywords: ["IDE", "Extensions", "Debugging"] },
   { name: "Git & GitHub", category: "Version Control", icon: GitFork, keywords: ["Collaboration", "Branches", "CI/CD"] },
+  { name: "Python", category: "Langage", icon: CodeXml, keywords: ["Data Science", "Scripting", "Backend"] },
+  { name: "AWS Certifications", category: "Certifications", icon: Award, keywords: ["Cloud Practitioner", "Academy Cloud Foundations"] },
   { name: "Zsh + Oh My Zsh", category: "Terminal", icon: TerminalSquare, keywords: ["Shell", "Productivité", "CLI"] },
   { name: "Notion", category: "Organisation", icon: StickyNote, keywords: ["Documentation", "Gestion de projet", "Notes"] },
-  { name: "Figma", category: "Design UI/UX", icon: LayoutGrid, keywords: ["Prototypage", "Interface", "Collaboration"] },
-  { name: "Docker", category: "Conteneurisation", icon: Database, keywords: ["Déploiement", "Environnements", "Isolation"] },
 ];
 
 export function ToolsSection() {

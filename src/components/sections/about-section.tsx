@@ -3,16 +3,16 @@ import { Section } from "@/components/section";
 import { Code, Database, Brain, Server,Smartphone } from "lucide-react";
 
 const techStack = [
-  { name: "JavaScript", icon: <Code size={18} /> },
-  { name: "TypeScript", icon: <Code size={18} /> },
+  { name: "Python", icon: <Code size={18} /> },
+  { name: "TensorFlow", icon: <Brain size={18} /> },
+  { name: "Pandas", icon: <Database size={18} /> },
+  { name: "AWS (EC2, S3)", icon: <Server size={18} /> },
+  { name: "SQL", icon: <Database size={18} /> },
+  { name: "C++", icon: <Code size={18} /> },
+  { name: "Java", icon: <Code size={18} /> },
   { name: "React", icon: <Smartphone size={18} /> },
   { name: "Next.js", icon: <Smartphone size={18} /> },
-  { name: "Node.js", icon: <Server size={18} /> },
-  { name: "Python", icon: <Code size={18} /> },
-  { name: "SQL", icon: <Database size={18} /> },
-  { name: "NoSQL", icon: <Database size={18} /> },
-  { name: "Tailwind CSS", icon: <Code size={18} /> },
-  { name: "Machine Learning", icon: <Brain size={18} /> },
+  { name: "Git", icon: <Code size={18} /> },
 ];
 
 export function AboutSection() {
@@ -21,10 +21,7 @@ export function AboutSection() {
       <h2 className="text-4xl font-bold mb-8 text-center text-primary">À propos de moi</h2>
       <div className="space-y-6 text-lg text-foreground/90 leading-relaxed text-center md:text-left">
         <p>
-          Passionné par le développement web et l'analyse de données, je suis actuellement étudiant en informatique, toujours à la recherche de nouveaux défis et de technologies émergentes. Mon objectif est de concevoir des applications performantes, intuitives et esthétiques.
-        </p>
-        <p>
-          J'aime transformer des idées complexes en solutions concrètes, que ce soit en construisant des interfaces utilisateur interactives ou en explorant de vastes ensembles de données pour en extraire des informations précieuses. Curieux et autodidacte, je m'efforce continuellement d'améliorer mes compétences.
+          Ingénieur en herbe passionné par la Data et l'IA. Fort de 7 années passées à l'étranger et d'un Dual Diploma (USA), j'allie compétences techniques et ouverture culturelle. Je suis aussi un Maker (impression 3D & conception).
         </p>
       </div>
       <div className="mt-12">

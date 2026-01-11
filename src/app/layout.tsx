@@ -6,7 +6,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { ClientLayout } from '@/components/client-layout';
 
 export const metadata: Metadata = {
-  title: 'Portfolio de Noam – Développeur Web',
+  title: 'Portfolio de Noam Leclapart-Jublot | Ingénieur IA & Data',
   description: 'Étudiant en informatique, passionné de dev web et data. Découvrez mes projets.',
 };
 

@@ -19,7 +19,7 @@ export function HeroSection() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.2 }}
       >
-        Noam
+        Noam Leclapart-Jublot
       </motion.h1>
       <motion.div
         className="text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl h-16 md:h-auto" // Fixed height for typewriter
@@ -28,7 +28,7 @@ export function HeroSection() {
         transition={{ duration: 0.5, delay: 0.4 }}
       >
         <Typewriter
-            words={['Étudiant en informatique', 'Développeur web', 'Passionné de data']}
+            words={['Ingénieur en IA générative @ Thales', 'Alternant Data & IA @ ECE Paris', 'Certifié AWS Cloud Practitioner']}
             loop={0} // 0 means infinite loop
             cursor
             cursorStyle='_'

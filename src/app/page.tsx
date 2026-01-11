@@ -7,7 +7,7 @@ import { ToolsSection } from "@/components/sections/tools-section";
 import { TerminalSection } from "@/components/sections/terminal-section";
 import { ContactSection } from "@/components/sections/contact-section";
 import Link from "next/link";
-import { Github, Linkedin } from "lucide-react";
+import { Github, Linkedin, Mail } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -38,6 +38,9 @@ export default function HomePage() {
           </Link>
           <Link href="https://www.linkedin.com/in/noam-leclapart-jublot/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn Profile"> {/* Replace yourusername */}
             <Linkedin className="h-6 w-6 text-foreground/70 hover:text-primary transition-colors" />
+          </Link>
+          <Link href="mailto:ljnoam@gmail.com" aria-label="Email Contact">
+            <Mail className="h-6 w-6 text-foreground/70 hover:text-primary transition-colors" />
           </Link>
         </div>
         <p>&copy; {new Date().getFullYear()} Noam. Tous droits réservés.</p>
