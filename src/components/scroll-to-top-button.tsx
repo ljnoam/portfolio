@@ -1,47 +1,41 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { useEffect, useState } from "react";
+import { ArrowUp } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 
 export function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
 
-  const toggleVisibility = () => {
-    if (window.pageYOffset > window.innerHeight * 0.5) { // 50vh
-      setIsVisible(true);
-    } else {
-      setIsVisible(false);
-    }
-  };
-
-  const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: 'smooth',
-    });
-  };
-
   useEffect(() => {
-    window.addEventListener('scroll', toggleVisibility);
-    return () => {
-      window.removeEventListener('scroll', toggleVisibility);
+    const toggleVisibility = () => {
+      setIsVisible(window.scrollY > window.innerHeight * 0.5);
     };
+
+    window.addEventListener("scroll", toggleVisibility, { passive: true });
+    return () => window.removeEventListener("scroll", toggleVisibility);
   }, []);
 
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <Button
-      variant="outline"
-      size="icon"
-      className={cn(
-        "fixed bottom-4 right-4 md:bottom-8 md:right-8 rounded-full p-2 shadow-lg transition-opacity duration-300 z-50",
-        isVisible ? "opacity-100" : "opacity-0 pointer-events-none"
+    <AnimatePresence>
+      {isVisible && (
+        <motion.button
+          type="button"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 10 }}
+          transition={{ duration: 0.2 }}
+          onClick={scrollToTop}
+          aria-label="Remonter en haut de page"
+          className="fixed bottom-5 right-5 md:bottom-8 md:right-8 z-30 inline-flex h-11 w-11 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-md hover:bg-secondary transition-colors"
+        >
+          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+        </motion.button>
       )}
-      onClick={scrollToTop}
-      aria-label="Scroll to top"
-    >
-      <ArrowUp className="h-6 w-6" />
-    </Button>
+    </AnimatePresence>
   );
 }

@@ -1,6 +1,7 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   output: 'export', // Enables static HTML export
   typescript: {
     ignoreBuildErrors: true,

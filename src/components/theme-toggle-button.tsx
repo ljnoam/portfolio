@@ -4,8 +4,6 @@ import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
-import { Button } from "@/components/ui/button";
-
 export function ThemeToggleButton() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -15,22 +13,32 @@ export function ThemeToggleButton() {
   }, []);
 
   if (!mounted) {
-    return <Button variant="ghost" size="icon" disabled className="w-9 h-9"><Sun className="h-[1.2rem] w-[1.2rem]" /></Button>; // Or a skeleton
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label="Theme toggle"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground"
+      >
+        <Sun className="h-4 w-4" aria-hidden="true" />
+      </button>
+    );
   }
 
+  const isDark = theme === "dark";
+
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-      aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-      className="w-9 h-9"
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      aria-label={isDark ? "Activer le mode clair" : "Activer le mode sombre"}
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-foreground/80 hover:text-foreground hover:bg-secondary transition-colors"
     >
-      {theme === "light" ? (
-        <Moon className="h-[1.2rem] w-[1.2rem] transition-all" />
+      {isDark ? (
+        <Sun className="h-4 w-4" aria-hidden="true" />
       ) : (
-        <Sun className="h-[1.2rem] w-[1.2rem] transition-all" />
+        <Moon className="h-4 w-4" aria-hidden="true" />
       )}
-    </Button>
+    </button>
   );
 }

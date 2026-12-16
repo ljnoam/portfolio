@@ -1,88 +1,57 @@
-
 "use client";
 
-import { Section } from "@/components/section";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Briefcase, GraduationCap, Lightbulb, CodeXml } from "lucide-react"; 
-import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useRef, useState } from "react";
+import { motion, useReducedMotion, useScroll } from "framer-motion";
+import { useLanguage } from "@/lib/i18n";
+import { TIMELINE_ITEMS, UI_COPY } from "@/data/portfolio-data";
 
-interface TimelineEvent {
-  year: string;
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  category?: "work" | "education" | "learning";
-}
-
-const timelineEvents: TimelineEvent[] = [
-  {
-    year: "2025 - Présent",
-    title: "Ingénieur IA générative (Alternance)",
-    description: "Alternance chez Thales. Sujet : IA Générative et innovation.",
-    icon: Briefcase,
-    category: "work",
-  },
-  {
-    year: "2024",
-    title: "Stagiaire Infrastructure Cloud",
-    description: "Stage chez Sowarp. Sujet : Architecture NAS, Cloud Computing, Sécurité.",
-    icon: Briefcase,
-    category: "work",
-  },
-  {
-    year: "2023 - 2026",
-    title: "Bachelor Informatique, Spécialisation Data & IA",
-    description: "Étudiant à ECE Paris.",
-    icon: GraduationCap,
-    category: "education",
-  },
-  {
-    year: "2019 - 2023",
-    title: "High School Diploma & Baccalauréat",
-    description: "University of Miami (Dual Diploma) & Baccalauréat Mention AB.",
-    icon: GraduationCap,
-    category: "education",
-  },
-];
+const year = (period: string) => period.match(/\d{4}/)?.[0] ?? "";
+const chapters = [...TIMELINE_ITEMS].reverse().sort((a,b) =>
+  Number(year(a.period.fr)) - Number(year(b.period.fr)));
 
 export function TimelineSection() {
-  const getIconColor = (category?: "work" | "education" | "learning") => {
-    switch (category) {
-      case "work":
-        return "text-primary"; // Blue for work
-      case "education":
-        return "text-accent";  // Orange-Pink for education
-      case "learning":
-        return "text-green-500"; // Green for learning (custom color, or use theme)
-      default:
-        return "text-foreground";
-    }
-  };
+  const { lang } = useLanguage();
+  const [filter,setFilter] = useState<"all"|"education"|"work">("all");
+  const items = chapters.filter(item => filter === "all" || item.category === filter);
+  const [current,select] = useState(0);
+  const active = items[current] ?? items[0];
+  const track = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const {scrollYProgress} = useScroll({target:track,offset:["start center","end center"]});
 
-  return (
-    <Section id="timeline" className="max-w-4xl mx-auto">
-      <h2 className="text-4xl font-bold mb-12 text-center text-primary">Mon Parcours</h2>
-      <div className="relative pl-6 after:absolute after:inset-y-0 after:w-0.5 after:bg-border after:left-0">
-        {timelineEvents.map((event, index) => (
-          <div key={index} className="relative pl-8 mb-10 group">
-            <div className="absolute left-[-22px] top-1 z-10 flex items-center justify-center w-10 h-10 bg-background rounded-full border-2 border-primary group-hover:border-accent transition-colors">
-              <event.icon size={20} className={cn("transition-colors", getIconColor(event.category), "group-hover:text-accent")} />
-            </div>
-            <Card className="bg-card hover:shadow-xl transition-shadow duration-300">
-              <CardHeader>
-                <div className="flex justify-between items-center mb-1">
-                  <CardTitle className="text-xl text-accent group-hover:text-primary transition-colors">{event.title}</CardTitle>
-                  <span className="text-sm text-muted-foreground">{event.year}</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <CardDescription className="text-foreground/80">{event.description}</CardDescription>
-              </CardContent>
-            </Card>
-          </div>
-        ))}
+  return <section id="timeline" className="journey">
+    <div className="dial">
+      <h2>{lang === "fr" ? "Mon parcours" : "My journey"}</h2>
+      <div className="switches">
+        {UI_COPY.timeline.filters.map(tab =>
+          <button key={tab.key} aria-pressed={filter===tab.key} onClick={()=>{
+            setFilter(tab.key);
+            select(0);
+            track.current?.scrollIntoView({block:"start"});
+          }}>{tab.label[lang]}</button>)}
       </div>
-    </Section>
-  );
+      <div className="year" aria-hidden="true">
+        {year(active.period.fr)}
+        <motion.div key={active.id} className={"toy "+(active.category==="education"?"books":"server")}
+          initial={reduced ? false : {y:12,opacity:0}}
+          animate={{y:0,opacity:1}} transition={{duration:.48}}/>
+      </div>
+      <div className="stops">
+        {items.map((item,i)=><a key={item.id} href={"#stop-"+item.id}
+          aria-label={item.organization} aria-current={active.id===item.id?"step":undefined}>{i+1}</a>)}
+      </div>
+    </div>
+    <div className="track" ref={track}>
+      <motion.div aria-hidden className="wire" style={{scaleY:scrollYProgress}}/>
+      {items.map((item,i)=><motion.article key={filter+item.id} id={"stop-"+item.id}
+        viewport={{margin:"-40% 0px -40% 0px"}} onViewportEnter={()=>select(i)}
+        data-school={item.category==="education"} data-current={active.id===item.id}>
+        <small>{item.period[lang]}</small>
+        <h3>{item.organization}</h3>
+        <strong>{item.title[lang]}</strong>
+        <p>{item.description[lang]}</p>
+        <small>{item.location[lang]}</small>
+      </motion.article>)}
+    </div>
+  </section>;
 }
